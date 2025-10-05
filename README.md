@@ -9,7 +9,7 @@ A simple n8n community node for working with CalDAV calendars.
 - **Dynamic calendar loading** - automatically fetch available calendars from server
 - **Smart calendar names** - display user-friendly names instead of technical paths  
 - **Calendar type detection** - automatically identify calendar types (Events/Tasks/Calendar)
-- **Get calendar events** for a specific date
+- **Get calendar events** for one or more days
 - **Create new events** in calendar
 - **Delete events** by UID
 - **Connect to any CalDAV server** (Google Calendar, Apple iCloud, NextCloud, etc.)
@@ -104,13 +104,23 @@ The CalDAV node supports usage as an AI Tool for AI Agent:
 ## 📖 Operations
 
 ### Get Events
-Retrieves calendar events for a specific date.
+Retrieves calendar events for a specific date or for all days between two dates including the given dates.
+The time components of the inputs are ignored.
 
 **Parameters:**
 - `Calendar Name or ID` - select calendar from list
-- `Date` - date to get events for (ISO 8601 format)
+- `Use Date Range` - toggle between single-day and range query
+- `Date` - date to get events for (ISO 8601 format) in single-day query
+- `Start Date` - date to get events from and including this date in range query
+- `End Date` - date to get events up to and including this date in range query (if left empty, "Use Date Range" behaves like a single-day query)
 
 **Returns:** Array of events with fields `uid`, `summary`, `description`, `location`, `dtStart`, `dtEnd`, `url`, `etag`
+
+**⚠️ Use Date Range (LIMITATIONS)**
+- **WARNING**: `RRULE`/`RDATE` Recurrences are evaluated only for the first day of the range. Instances on later days within the window may be missed if
+                               the master DTSTART lies outside the range. RDATE occurrences are not expanded.
+- **Symptoms**: Some recurring instances that should appear on later days of the selected window are missing.
+- **Recommendations**: `Workaround:` Query day by day (loop single-day queries) or avoid range queries for calendars with recurrence usage.
 
 ### Create Event
 Creates a new event in the calendar.

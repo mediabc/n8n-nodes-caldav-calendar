@@ -113,7 +113,7 @@ export class Caldav implements INodeType {
 					{
 						name: 'Get Events',
 						value: 'getEvents',
-						description: 'Get calendar events for a specific date',
+						description: 'Get calendar events for one or more days (time is ignored)',
 						action: 'Get events',
 					},
 					{
@@ -130,6 +130,7 @@ export class Caldav implements INodeType {
 					},
 				],
 			},
+			// Parameters for getting events
 			{
 				displayName: 'Calendar Name or ID',
 				name: 'calendarUrl',
@@ -146,6 +147,18 @@ export class Caldav implements INodeType {
 				},
 			},
 			{
+				displayName: 'Use Date Range',
+				name: 'useDateRange',
+				type: 'boolean',
+				default: false,
+				description: 'Whether to use a start and end date instead of a single date',
+				displayOptions: {
+					show: {
+						operation: ['getEvents']
+					},
+				},
+			},
+			{
 				displayName: 'Date',
 				name: 'date',
 				type: 'dateTime',
@@ -154,6 +167,33 @@ export class Caldav implements INodeType {
 				displayOptions: {
 					show: {
 						operation: ['getEvents'],
+						useDateRange: [false],
+					},
+				},
+			},
+			{
+				displayName: 'Start Date',
+				name: 'date',
+				type: 'dateTime',
+				default: '',
+				description: 'Get events from and including this date',
+				displayOptions: {
+					show: {
+						operation: ['getEvents'],
+						useDateRange: [true],
+					},
+				},
+			},
+			{
+				displayName: 'End Date',
+				name: 'input_endDate',
+				type: 'dateTime',
+				default: '',
+				description: 'Get events up to and including this date',
+				displayOptions: {
+					show: {
+						operation: ['getEvents'],
+						useDateRange: [true],
 					},
 				},
 			},
@@ -1226,9 +1266,14 @@ export class Caldav implements INodeType {
 
 				} else if (operation === 'getEvents') {
 					const calendarUrl = this.getNodeParameter('calendarUrl', i) as string;
-					const date = this.getNodeParameter('date', i) as string;
+					const input_startdate = this.getNodeParameter('date', i) as string;
+					const input_enddate = this.getNodeParameter('input_endDate', i, '') as string;
 
-					this.logger?.info(`[CalDAV GET] Getting events for date: ${date} from calendar: ${calendarUrl}`);
+					if (!input_startdate) {
+						throw new NodeOperationError(this.getNode(), '(Start) Date is required', {itemIndex: i});
+					}
+
+					this.logger?.info(`[CalDAV GET] Getting events between input: ${input_startdate} and input: ${input_enddate || input_startdate} from calendar: ${calendarUrl}`);
 
 					// Создаем оптимизированный транспорт для аутентификации
 					const xhr = createOptimizedXhr(credentials);
@@ -1280,12 +1325,15 @@ export class Caldav implements INodeType {
 						}
 
 						// Form date range for request (day from 00:00 to 23:59)
-						const targetDate = new Date(date);
-						const startDate = new Date(targetDate);
+						const startDate = new Date(input_startdate);
 						startDate.setHours(0, 0, 0, 0);
 						
-						const endDate = new Date(targetDate);
+						const endDate = new Date(input_enddate || input_startdate);
 						endDate.setHours(23, 59, 59, 999);
+
+						if (endDate < startDate) {
+							throw new NodeOperationError(this.getNode(), "End Date must be on/after Start Date", {itemIndex: i});
+						}
 
 						// Synchronize calendar and get events
 						const syncedCalendar = await dav.syncCalendar(calendar, {
@@ -1352,7 +1400,7 @@ export class Caldav implements INodeType {
 									const eventDate = parsedDate.date;
 									
 									// Проверяем прямое совпадение даты
-									if (eventDate.toDateString() === targetDate.toDateString()) {
+									if ((eventDate >= startDate) && (eventDate <= endDate)) {
 										eventsForDate.push({
 											...obj,
 											calendarData: eventData
@@ -1362,7 +1410,7 @@ export class Caldav implements INodeType {
 									
 									// Проверяем правила повторения (RRULE)
 									const rruleMatch = eventData.match(/RRULE:([^\r\n]+)/);
-									if (rruleMatch && isRecurringEventOnDate(eventDate, targetDate, rruleMatch[1], eventData)) {
+									if (rruleMatch && isRecurringEventOnDate(eventDate, startDate, rruleMatch[1], eventData)) {
 										// Для повторяющихся событий рассчитываем актуальные даты
 										// Парсим также DTEND для расчета продолжительности
 										const dtEndMatch = eventData.match(/DTEND[^:]*:(.+)/);
@@ -1373,7 +1421,7 @@ export class Caldav implements INodeType {
 										const { actualStartDate, actualEndDate } = calculateRecurringEventDates(
 											eventDate, 
 											parsedEndDate?.date || null, 
-											targetDate
+											startDate
 										);
 										
 										// Создаем модифицированные данные события с актуальными датами
@@ -1408,7 +1456,7 @@ export class Caldav implements INodeType {
 							}
 						}
 
-						this.logger?.info(`[CalDAV GET] Found ${eventsForDate.length} events for date ${date}`);
+						this.logger?.info(`[CalDAV GET] Found ${eventsForDate.length} events for ${startDate.toDateString()} → ${endDate.toDateString()}`);
 
 						// Process found events
 						for (const event of eventsForDate) {
@@ -1504,7 +1552,7 @@ export class Caldav implements INodeType {
 							// Throw error when no events found
 							throw new NodeOperationError(
 								this.getNode(),
-								`No events found for ${targetDate.toDateString()}. Calendar: ${calendarUrl}, Objects found: ${calendarObjects.length}`,
+								`No events found for ${startDate.toDateString()} → ${endDate.toDateString()}. Calendar: ${calendarUrl}, Objects found: ${calendarObjects.length}`,
 								{
 									itemIndex: i,
 									description: 'No events found for the specified date',
