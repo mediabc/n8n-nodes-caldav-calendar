@@ -213,6 +213,18 @@ export class Caldav implements INodeType {
 				},
 			},
 			{
+				displayName: 'All Day Event',
+				name: 'isAllDay',
+				type: 'boolean',
+				default: false,
+				description: 'Whether this is an all-day event. When enabled, time components are ignored and the event spans entire days.',
+				displayOptions: {
+					show: {
+						operation: ['createEvent'],
+					},
+				},
+			},
+			{
 				displayName: 'Description',
 				name: 'eventDescription',
 				type: 'string',
@@ -396,6 +408,7 @@ export class Caldav implements INodeType {
 			endDateTime: Date;
 			description?: string;
 			location?: string;
+			isAllDay?: boolean;
 		}): string => {
 			const uid = eventData.uid || generateEventUID();
 			const now = new Date();
@@ -407,8 +420,23 @@ export class Caldav implements INodeType {
 			ical += 'BEGIN:VEVENT\r\n';
 			ical += `UID:${uid}\r\n`;
 			ical += `DTSTAMP:${timestamp}\r\n`;
-			ical += `DTSTART:${formatDateForICal(eventData.startDateTime)}\r\n`;
-			ical += `DTEND:${formatDateForICal(eventData.endDateTime)}\r\n`;
+
+			const isAllDayEvent = eventData.isAllDay || false;
+
+			if (isAllDayEvent) {
+				// RFC 5545 compliant all-day event format
+				ical += `DTSTART;VALUE=DATE:${formatDateForICal(eventData.startDateTime, true)}\r\n`;
+
+				// DTEND is exclusive - add 1 day to user's selected end date
+				const exclusiveEndDate = new Date(eventData.endDateTime);
+				exclusiveEndDate.setDate(exclusiveEndDate.getDate() + 1);
+				ical += `DTEND;VALUE=DATE:${formatDateForICal(exclusiveEndDate, true)}\r\n`;
+			} else {
+				// Regular timed events
+				ical += `DTSTART:${formatDateForICal(eventData.startDateTime)}\r\n`;
+				ical += `DTEND:${formatDateForICal(eventData.endDateTime)}\r\n`;
+			}
+
 			ical += `SUMMARY:${eventData.title}\r\n`;
 			
 			if (eventData.description) {
@@ -945,6 +973,7 @@ export class Caldav implements INodeType {
 					const endDateTime = new Date(this.getNodeParameter('endDateTime', i) as string);
 					const eventDescription = this.getNodeParameter('eventDescription', i, '') as string;
 					const eventLocation = this.getNodeParameter('eventLocation', i, '') as string;
+					const isAllDay = this.getNodeParameter('isAllDay', i, false) as boolean;
 
 					this.logger?.info(`[CalDAV CREATE] Starting creation of event: ${eventTitle}`);
 
@@ -961,6 +990,7 @@ export class Caldav implements INodeType {
 							endDateTime,
 							description: eventDescription,
 							location: eventLocation,
+							isAllDay,
 						});
 						
 						this.logger?.info(`[CalDAV CREATE] Generated event UID: ${uid}, iCal length: ${icalData.length} chars`);
