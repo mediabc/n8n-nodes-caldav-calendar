@@ -7,10 +7,10 @@ A simple n8n community node for working with CalDAV calendars.
 ## 🚀 Features
 
 - **Dynamic calendar loading** - automatically fetch available calendars from server
-- **Smart calendar names** - display user-friendly names instead of technical paths  
+- **Smart calendar names** - display user-friendly names instead of technical paths
 - **Calendar type detection** - automatically identify calendar types (Events/Tasks/Calendar)
 - **Get calendar events** for a specific date
-- **Create new events** in calendar
+- **Create new events** in calendar (with all-day event support)
 - **Delete events** by UID
 - **Connect to any CalDAV server** (Google Calendar, Apple iCloud, NextCloud, etc.)
 - **Basic authentication** (username/password)
@@ -116,12 +116,21 @@ Retrieves calendar events for a specific date.
 Creates a new event in the calendar.
 
 **Parameters:**
-- `Calendar Name or ID` - select calendar from list  
+- `Calendar Name or ID` - select calendar from list
 - `Event Title` - event title (required)
 - `Start Date and Time` - start date and time (required)
 - `End Date and Time` - end date and time (required)
+- `All Day Event` - toggle for all-day events (optional, default: false)
 - `Description` - event description (optional)
 - `Location` - event location (optional)
+
+**All-Day Events:**
+When the "All Day Event" toggle is enabled:
+- Time components are ignored - events span entire calendar days
+- For single-day events: select the same date for both start and end
+- For multi-day events: select the last day as the end date
+  - Example: For June 28-30 event, select June 28 start and June 30 end
+- Events display without time in most calendar applications
 
 **Returns:** Created event object with `uid`, `title`, `startDateTime`, `endDateTime`, `description`, `location`, `url`, `etag`, `success`, `message`
 
