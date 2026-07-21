@@ -78,7 +78,7 @@ Or via n8n UI:
   - Wait several minutes between retries on errors
 
 #### GroupWise
- -Server URL: `https://calendar.server.url`
+- Server URL: `https://calendar.server.url`
 
 ## 📋 Usage
 
