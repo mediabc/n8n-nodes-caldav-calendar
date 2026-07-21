@@ -43,6 +43,7 @@ Or via n8n UI:
 | Apple iCloud | ✅ Working | Standard authentication |
 | NextCloud | ✅ Working | Standard authentication |
 | Yandex Calendar | ⚠️ Limited | Artificial 60s delays for WebDAV |
+| GroupWise | ✅ Working | Standard authentication |
 
 ## Configuration
 
@@ -75,6 +76,9 @@ Or via n8n UI:
   - Use only for reading events
   - Consider switching to Google Calendar or Nextcloud
   - Wait several minutes between retries on errors
+
+#### GroupWise
+ -Server URL: `https://calendar.server.url`
 
 ## 📋 Usage
 
